@@ -4,7 +4,7 @@ Tags: checkout customization, checkout fields, custom labels, field manager, woo
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.2
-Stable tag: 1.0.8
+Stable tag: 1.0.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,6 +128,18 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 
 == Changelog ==
 
+= 1.0.10 =
+* Added a top header CTA that scrolls to the Pro comparison section.
+* Moved the Pro comparison below the checkout field manager to keep core field editing first.
+* Improved Pro detection so inactive Pro installs still show the comparison prompt.
+
+= 1.0.9 =
+* Redesigned the SmartCheckout admin screen with a cleaner dashboard layout.
+* Added checkout field summary stats for total, editable, visible, and protected fields.
+* Improved the field manager with grouped field sections, clearer badges, and toggle-style controls.
+* Added quicker save actions at the top and bottom of the field manager.
+* Improved admin notices and protected-field handling.
+
 = 1.0.8 =
 * Added a top review request prompt on the SmartCheckout admin page after settings are saved.
 * Added review request actions to leave a review, be reminded later, or mark the prompt as already reviewed.
@@ -175,6 +187,12 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 * Added support for required and optional field controls.
 
 == Upgrade Notice ==
+
+= 1.0.10 =
+This update improves the Pro comparison placement and adds a quick header CTA without blocking the main field manager.
+
+= 1.0.9 =
+This update refreshes the SmartCheckout admin field manager with a cleaner dashboard, field summary stats, grouped tables, and easier controls.
 
 = 1.0.8 =
 This update adds a gentle review request prompt to the SmartCheckout admin page and refreshes plugin screenshots.

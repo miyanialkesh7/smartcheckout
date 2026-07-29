@@ -17,9 +17,9 @@ class Admin {
      * @since 1.0.0
      */
     public function __construct() {
-        add_action('admin_menu', [ $this, 'menu' ]);
-        add_action('admin_enqueue_scripts', [ $this, 'enqueue_assets' ]);
-        add_action('admin_init', [ $this, 'handle_review_action' ]);
+        add_action( 'admin_menu', [ $this, 'menu' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+        add_action( 'admin_init', [ $this, 'handle_review_action' ] );
     }
 
     /**
@@ -55,153 +55,426 @@ class Admin {
             'billing_email',
         ];
 
-        if ( isset( $_POST['smartcheckout_fields'] ) && check_admin_referer('smartcheckout_save') ) {
+        $checkout   = new \WC_Checkout();
+        $all_fields = $checkout->checkout_fields;
+        $fields     = array_filter( $all_fields, function ( $key ) {
+            return in_array( $key, [ 'billing', 'order' ], true );
+        }, ARRAY_FILTER_USE_KEY );
+
+        $notice_html = '';
+
+        if ( isset( $_POST['smartcheckout_reset_fields'] ) && check_admin_referer( 'smartcheckout_save' ) ) {
+            delete_option( 'smartcheckout_field_config' );
+            update_option( 'smartcheckout_has_saved_settings', 1 );
+            update_option( 'smartcheckout_last_saved', current_time( 'timestamp' ) );
+            $notice_html = '<div class="notice notice-success is-dismissible"><p><strong>SmartCheckout:</strong> All checkout field settings were reset to WooCommerce defaults.</p></div>';
+        } elseif ( isset( $_POST['smartcheckout_fields'] ) && check_admin_referer( 'smartcheckout_save' ) ) {
             $submitted_raw = isset( $_POST['smartcheckout_fields'] )
                 ? (array) wp_unslash( $_POST['smartcheckout_fields'] )
                 : [];
 
             $cleaned = [];
+            $reset_field = isset( $_POST['smartcheckout_reset_field'] ) ? sanitize_key( wp_unslash( $_POST['smartcheckout_reset_field'] ) ) : '';
 
             foreach ( $submitted_raw as $key => $field ) {
                 $key = sanitize_key( $key );
+
+                if ( $reset_field && $reset_field === $key ) {
+                    continue;
+                }
+
                 $cleaned[ $key ] = [
-                    'label'    => isset($field['label']) ? sanitize_text_field($field['label']) : '',
-                    'required' => in_array( $key, $locked_fields ) ? 1 : ( isset($field['required']) ? 1 : 0 ),
-                    'visible'  => in_array( $key, $locked_fields ) ? 1 : ( isset($field['visible']) ? 1 : 0 ),
+                    'label'    => isset( $field['label'] ) ? sanitize_text_field( $field['label'] ) : '',
+                    'required' => in_array( $key, $locked_fields, true ) ? 1 : ( isset( $field['required'] ) ? 1 : 0 ),
+                    'visible'  => in_array( $key, $locked_fields, true ) ? 1 : ( isset( $field['visible'] ) ? 1 : 0 ),
                 ];
             }
 
             update_option( 'smartcheckout_field_config', $cleaned );
             update_option( 'smartcheckout_has_saved_settings', 1 );
-            echo '<div class="updated"><p>Settings saved.</p></div>';
+            update_option( 'smartcheckout_last_saved', current_time( 'timestamp' ) );
+
+            if ( $reset_field ) {
+                $notice_html = '<div class="notice notice-success is-dismissible"><p><strong>SmartCheckout:</strong> Field reset to its WooCommerce defaults.</p></div>';
+            } else {
+                $notice_html = sprintf(
+                    '<div class="notice notice-success is-dismissible"><p><strong>SmartCheckout:</strong> Settings saved. %s</p></div>',
+                    esc_html( $this->get_save_summary_message( $cleaned, $fields, $locked_fields ) )
+                );
+            }
         }
 
-        $checkout    = new \WC_Checkout();
-        $all_fields  = $checkout->checkout_fields;
-        $fields      = array_filter($all_fields, function ($key) {
-            return in_array($key, ['billing', 'order'], true);
-        }, ARRAY_FILTER_USE_KEY);
-        $saved       = get_option('smartcheckout_field_config', []);
+        $saved         = get_option( 'smartcheckout_field_config', [] );
+        $stats         = $this->get_field_stats( $fields, $saved, $locked_fields );
+        $checkout_type = $this->get_checkout_type();
+        $last_saved    = $this->get_last_saved_label();
         ?>
 
-        <div class="wrap">
-            <h1>SmartCheckout Field Manager</h1>
-            <?php $this->render_review_request(); ?>
-            <?php if ( ! $this->is_pro_active() ) : ?>
-            <section class="smartcheckout-pro-panel" aria-labelledby="smartcheckout-pro-title">
-                <div class="smartcheckout-pro-content">
-                    <span class="smartcheckout-pro-kicker">SmartCheckout Pro</span>
-                    <h2 id="smartcheckout-pro-title">Need more checkout control?</h2>
-                    <p>Add custom checkout fields, use conditional display rules, and show submitted values in WooCommerce orders and emails without writing code.</p>
+        <div class="wrap smartcheckout-admin-wrap">
+            <h1 class="smartcheckout-page-title">SmartCheckout</h1>
+            <?php echo wp_kses_post( $notice_html ); ?>
 
-                    <ul class="smartcheckout-pro-features">
-                        <li>Add custom checkout fields</li>
-                        <li>Multiple advanced field types</li>
-                        <li>Basic conditional display rules</li>
-                        <li>Show field values in order admin</li>
-                        <li>Include submitted values in order emails</li>
-                        <li>Reorder advanced checkout fields</li>
-                    </ul>
+            <section class="smartcheckout-hero" aria-labelledby="smartcheckout-hero-title">
+                <div class="smartcheckout-hero-content">
+                    <span class="smartcheckout-kicker">WooCommerce checkout field editor</span>
+                    <h2 id="smartcheckout-hero-title">SmartCheckout Field Manager</h2>
+                    <p>Customize checkout labels, visibility, and required fields from one focused dashboard while keeping important WooCommerce fields protected.</p>
+                    <div class="smartcheckout-hero-actions">
+                        <a class="button button-primary" href="#smartcheckout-fields">Manage Fields</a>
+                        <a class="button" href="<?php echo esc_url( wc_get_checkout_url() ); ?>" target="_blank" rel="noopener noreferrer">Preview Checkout</a>
+                        <?php if ( ! $this->is_pro_active() ) : ?>
+                            <a class="button" href="#smartcheckout-pro-comparison">Check out Pro</a>
+                        <?php endif; ?>
+                    </div>
                 </div>
-
-                <div class="smartcheckout-pro-cta">
-                    <h3>Upgrade when your checkout needs more.</h3>
-                    <p>Start with the free field editor, then move to Pro when you need advanced field creation and output controls.</p>
-                    <a class="button button-primary" href="https://checkout.freemius.com/plugin/33400/plan/54827/" target="_blank" rel="noopener noreferrer">View Pro Features</a>
-                    <p class="smartcheckout-pro-note">Launch offer: use LAUNCH20 for 20% off.</p>
+                <div class="smartcheckout-hero-meta" aria-label="Plugin summary">
+                    <span class="smartcheckout-version">Version <?php echo esc_html( SMARTCHECKOUT_VERSION ); ?></span>
+                    <span><?php echo esc_html( $checkout_type['label'] ); ?></span>
                 </div>
             </section>
 
-            <details class="smartcheckout-comparison-card">
-                <summary>Compare Free vs Pro features</summary>
-                <table class="widefat smartcheckout-comparison-table">
-                    <thead>
-                        <tr>
-                            <th>Feature</th>
-                            <th>Free</th>
-                            <th>Pro</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Edit checkout labels</td>
-                            <td><span class="smartcheckout-yes">Yes</span></td>
-                            <td><span class="smartcheckout-yes">Yes</span></td>
-                        </tr>
-                        <tr>
-                            <td>Show or hide optional fields</td>
-                            <td><span class="smartcheckout-yes">Yes</span></td>
-                            <td><span class="smartcheckout-yes">Yes</span></td>
-                        </tr>
-                        <tr>
-                            <td>Add new custom checkout fields</td>
-                            <td><span class="smartcheckout-no">No</span></td>
-                            <td><span class="smartcheckout-pro-yes">Yes</span></td>
-                        </tr>
-                        <tr>
-                            <td>Conditional display rules</td>
-                            <td><span class="smartcheckout-no">No</span></td>
-                            <td><span class="smartcheckout-pro-yes">Yes</span></td>
-                        </tr>
-                        <tr>
-                            <td>Show field values in orders and emails</td>
-                            <td><span class="smartcheckout-no">No</span></td>
-                            <td><span class="smartcheckout-pro-yes">Yes</span></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </details>
-            <?php endif; ?>
-            <form method="post">
-                <?php wp_nonce_field('smartcheckout_save'); ?>
-                <table class="widefat fixed striped">
-                    <thead>
-                        <tr>
-                            <th>Field Key</th>
-                            <th>Type</th>
-                            <th>Label</th>
-                            <th>Required</th>
-                            <th>Visible</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($fields as $section => $group): ?>
-                            <?php foreach ($group as $key => $field): 
-                                $conf     = $saved[$key] ?? [];
-                                $label    = $conf['label'] ?? $field['label'] ?? '';
-                                $required = $conf['required'] ?? $field['required'] ?? false;
-                                $visible  = $conf['visible'] ?? true;
-                                $locked   = in_array($key, $locked_fields);
-                            ?>
-                            <tr>
-                                <td><?php echo esc_html($key); ?></td>
-                                <td><?php echo esc_html( isset($field['type']) ? $field['type'] : 'N/A' ); ?></td>
-                                <td>
-                                    <input type="text" name="smartcheckout_fields[<?php echo esc_attr($key); ?>][label]" value="<?php echo esc_attr($label); ?>" />
-                                </td>
-                                <td class="<?php echo $locked ? 'locked-col' : ''; ?>">
-                                    <?php if ($locked): ?>
-                                        🔒
-                                    <?php else: ?>
-                                        <input type="checkbox" name="smartcheckout_fields[<?php echo esc_attr($key); ?>][required]" value="1" <?php checked($required); ?> />
-                                    <?php endif; ?>
-                                </td>
-                                <td class="<?php echo $locked ? 'locked-col' : ''; ?>">
-                                    <?php if ($locked): ?>
-                                        🔒
-                                    <?php else: ?>
-                                        <input type="checkbox" name="smartcheckout_fields[<?php echo esc_attr($key); ?>][visible]" value="1" <?php checked($visible); ?> />
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                            <?php endforeach; ?>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-                <?php submit_button(); ?>
+            <section class="smartcheckout-status-grid" aria-label="SmartCheckout status">
+                <div class="smartcheckout-status-card">
+                    <span class="smartcheckout-status-dot is-ok"></span>
+                    <div>
+                        <strong>WooCommerce active</strong>
+                        <p>SmartCheckout is connected to WooCommerce checkout fields.</p>
+                    </div>
+                </div>
+                <div class="smartcheckout-status-card">
+                    <span class="smartcheckout-status-dot <?php echo esc_attr( $checkout_type['class'] ); ?>"></span>
+                    <div>
+                        <strong><?php echo esc_html( $checkout_type['label'] ); ?></strong>
+                        <p><?php echo esc_html( $checkout_type['description'] ); ?></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="smartcheckout-stats" aria-label="Checkout field summary">
+                <div class="smartcheckout-stat-card">
+                    <span>Total fields</span>
+                    <strong><?php echo esc_html( $stats['total'] ); ?></strong>
+                </div>
+                <div class="smartcheckout-stat-card">
+                    <span>Editable fields</span>
+                    <strong><?php echo esc_html( $stats['editable'] ); ?></strong>
+                </div>
+                <div class="smartcheckout-stat-card">
+                    <span>Customized</span>
+                    <strong><?php echo esc_html( $stats['modified'] ); ?></strong>
+                </div>
+                <div class="smartcheckout-stat-card">
+                    <span>Protected fields</span>
+                    <strong><?php echo esc_html( $stats['locked'] ); ?></strong>
+                </div>
+                <div class="smartcheckout-stat-card smartcheckout-last-saved">
+                    <span>Last saved</span>
+                    <strong><?php echo esc_html( $last_saved ); ?></strong>
+                </div>
+            </section>
+
+            <?php $this->render_review_request(); ?>
+
+            <form method="post" class="smartcheckout-fields-form" id="smartcheckout-fields">
+                <?php wp_nonce_field( 'smartcheckout_save' ); ?>
+                <section class="smartcheckout-fields-card">
+                    <div class="smartcheckout-card-header">
+                        <div>
+                            <span class="smartcheckout-kicker">Checkout fields</span>
+                            <h2>Manage field settings</h2>
+                            <p>Leave a label empty to use the original WooCommerce label. Protected fields stay visible to prevent checkout errors.</p>
+                        </div>
+                        <div class="smartcheckout-card-actions">
+                            <a class="button" href="<?php echo esc_url( wc_get_checkout_url() ); ?>" target="_blank" rel="noopener noreferrer">Preview Checkout</a>
+                            <button type="submit" class="button" name="smartcheckout_reset_fields" value="1" onclick="return confirm('Reset all SmartCheckout field settings to WooCommerce defaults?');">Reset to Defaults</button>
+                            <?php submit_button( 'Save Changes', 'primary smartcheckout-save-top', 'submit', false ); ?>
+                        </div>
+                    </div>
+
+                    <div class="smartcheckout-preview-tip">Tip: add a product to the cart before previewing checkout so WooCommerce shows the full checkout form.</div>
+
+                    <?php if ( ! $stats['modified'] ) : ?>
+                        <div class="smartcheckout-no-changes">No checkout fields have been customized yet. Edit a label, hide an optional field, or change a required setting to get started.</div>
+                    <?php endif; ?>
+
+                    <div class="smartcheckout-field-tools" aria-label="Field search and filters">
+                        <label class="smartcheckout-search" for="smartcheckout-field-search">
+                            <span>Search fields</span>
+                            <input type="search" id="smartcheckout-field-search" placeholder="Search by field key, label, or type..." autocomplete="off" />
+                        </label>
+                        <div class="smartcheckout-filter-group" aria-label="Field filters">
+                            <button type="button" class="button smartcheckout-filter is-active" data-filter="all">All</button>
+                            <button type="button" class="button smartcheckout-filter" data-filter="modified">Modified</button>
+                            <button type="button" class="button smartcheckout-filter" data-filter="hidden">Hidden</button>
+                            <button type="button" class="button smartcheckout-filter" data-filter="protected">Protected</button>
+                        </div>
+                        <p class="smartcheckout-filter-empty" hidden>No fields match the current search or filter.</p>
+                    </div>
+
+                    <?php foreach ( $fields as $section => $group ) : ?>
+                        <div class="smartcheckout-section-block" data-smartcheckout-section>
+                            <div class="smartcheckout-section-title">
+                                <h3><?php echo esc_html( ucfirst( $section ) ); ?> fields</h3>
+                                <span><?php echo esc_html( count( $group ) ); ?> fields</span>
+                            </div>
+                            <table class="widefat fixed smartcheckout-fields-table">
+                                <thead>
+                                    <tr>
+                                        <th>Field</th>
+                                        <th>Type</th>
+                                        <th>Checkout Label</th>
+                                        <th>Required</th>
+                                        <th>Visible</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ( $group as $key => $field ) :
+                                        $conf       = $saved[ $key ] ?? [];
+                                        $state      = $this->get_field_state( $key, $field, $conf, $locked_fields );
+                                        $row_class  = $state['locked'] ? 'is-locked' : '';
+                                        $row_class .= $state['modified'] ? ' is-modified' : '';
+                                    ?>
+                                    <tr class="<?php echo esc_attr( trim( $row_class ) ); ?>" data-search="<?php echo esc_attr( strtolower( $key . ' ' . $state['display_name'] . ' ' . $state['label'] . ' ' . $state['default_label'] . ' ' . $state['type'] ) ); ?>" data-modified="<?php echo $state['modified'] ? '1' : '0'; ?>" data-hidden="<?php echo $state['visible_modified'] ? '1' : '0'; ?>" data-protected="<?php echo $state['locked'] ? '1' : '0'; ?>">
+                                        <td>
+                                            <span class="smartcheckout-field-name"><?php echo esc_html( $state['display_name'] ); ?></span>
+                                            <strong><?php echo esc_html( $key ); ?></strong>
+                                            <div class="smartcheckout-row-badges">
+                                                <?php if ( $state['locked'] ) : ?>
+                                                    <span class="smartcheckout-lock-badge">Protected</span>
+                                                <?php endif; ?>
+                                                <?php if ( $state['modified'] ) : ?>
+                                                    <span class="smartcheckout-change-badge">Modified</span>
+                                                <?php endif; ?>
+                                                <?php if ( $state['label_modified'] ) : ?>
+                                                    <span class="smartcheckout-small-badge">Custom label</span>
+                                                <?php endif; ?>
+                                                <?php if ( $state['visible_modified'] ) : ?>
+                                                    <span class="smartcheckout-small-badge">Hidden</span>
+                                                <?php endif; ?>
+                                                <?php if ( $state['required_modified'] ) : ?>
+                                                    <span class="smartcheckout-small-badge">Required changed</span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                        <td><span class="smartcheckout-type-badge"><?php echo esc_html( $state['type'] ); ?></span></td>
+                                        <td>
+                                            <input type="text" name="smartcheckout_fields[<?php echo esc_attr( $key ); ?>][label]" value="<?php echo esc_attr( $state['label'] ); ?>" placeholder="Leave empty to use default" />
+                                            <span class="smartcheckout-default-label">Default: <?php echo esc_html( $state['default_label'] ); ?></span>
+                                        </td>
+                                        <td>
+                                            <?php if ( $state['locked'] ) : ?>
+                                                <span class="smartcheckout-muted">Locked</span>
+                                                <span class="smartcheckout-help-text">Protected to prevent checkout errors.</span>
+                                            <?php else : ?>
+                                                <label class="smartcheckout-toggle">
+                                                    <input type="checkbox" name="smartcheckout_fields[<?php echo esc_attr( $key ); ?>][required]" value="1" <?php checked( $state['required'] ); ?> />
+                                                    <span></span>
+                                                    <em><?php echo $state['required'] ? 'Required' : 'Optional'; ?></em>
+                                                </label>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td>
+                                            <?php if ( $state['modified'] ) : ?>
+                                                <button type="submit" class="button-link smartcheckout-reset-field" name="smartcheckout_reset_field" value="<?php echo esc_attr( $key ); ?>" onclick="return confirm('Reset this field to its WooCommerce defaults?');">Reset field</button>
+                                            <?php endif; ?>
+                                            <?php if ( $state['locked'] ) : ?>
+                                                <span class="smartcheckout-muted">Always visible</span>
+                                                <span class="smartcheckout-help-text">WooCommerce needs this field for a stable checkout.</span>
+                                            <?php else : ?>
+                                                <label class="smartcheckout-toggle">
+                                                    <input type="checkbox" name="smartcheckout_fields[<?php echo esc_attr( $key ); ?>][visible]" value="1" <?php checked( $state['visible'] ); ?> />
+                                                    <span></span>
+                                                    <em><?php echo $state['visible'] ? 'Visible' : 'Hidden'; ?></em>
+                                                </label>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endforeach; ?>
+
+                    <div class="smartcheckout-form-footer">
+                        <span class="smartcheckout-footer-note">Last saved: <?php echo esc_html( $last_saved ); ?></span>
+                        <button type="submit" class="button" name="smartcheckout_reset_fields" value="1" onclick="return confirm('Reset all SmartCheckout field settings to WooCommerce defaults?');">Reset to Defaults</button>
+                        <?php submit_button( 'Save Changes', 'primary', 'submit', false ); ?>
+                    </div>
+                </section>
             </form>
+
+            <?php $this->render_pro_comparison(); ?>
         </div>
         <?php
+    }
+
+    /**
+     * Calculates a concise save summary for admin feedback.
+     *
+     * @param array $config
+     * @param array $fields
+     * @param array $locked_fields
+     * @return string
+     */
+    private function get_save_summary_message( $config, $fields, $locked_fields ) {
+        $labels   = 0;
+        $hidden   = 0;
+        $required = 0;
+
+        foreach ( $fields as $group ) {
+            foreach ( $group as $key => $field ) {
+                $state = $this->get_field_state( $key, $field, $config[ $key ] ?? [], $locked_fields );
+
+                if ( $state['label_modified'] ) {
+                    $labels++;
+                }
+
+                if ( $state['visible_modified'] ) {
+                    $hidden++;
+                }
+
+                if ( $state['required_modified'] ) {
+                    $required++;
+                }
+            }
+        }
+
+        return sprintf(
+            '%d custom labels, %d hidden fields, and %d required-status changes are active.',
+            $labels,
+            $hidden,
+            $required
+        );
+    }
+
+    /**
+     * Calculates admin dashboard field stats.
+     *
+     * @param array $fields
+     * @param array $saved
+     * @param array $locked_fields
+     * @return array
+     */
+    private function get_field_stats( $fields, $saved, $locked_fields ) {
+        $stats = [
+            'total'    => 0,
+            'editable' => 0,
+            'modified' => 0,
+            'locked'   => 0,
+        ];
+
+        foreach ( $fields as $group ) {
+            foreach ( $group as $key => $field ) {
+                $stats['total']++;
+                $state = $this->get_field_state( $key, $field, $saved[ $key ] ?? [], $locked_fields );
+
+                if ( $state['locked'] ) {
+                    $stats['locked']++;
+                } else {
+                    $stats['editable']++;
+                }
+
+                if ( $state['modified'] ) {
+                    $stats['modified']++;
+                }
+            }
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Normalizes a field row into display and modified state values.
+     *
+     * @param string $key
+     * @param array  $field
+     * @param array  $conf
+     * @param array  $locked_fields
+     * @return array
+     */
+    private function get_field_state( $key, $field, $conf, $locked_fields ) {
+        $locked           = in_array( $key, $locked_fields, true );
+        $default_label    = isset( $field['label'] ) ? (string) $field['label'] : '';
+        $label            = isset( $conf['label'] ) ? (string) $conf['label'] : $default_label;
+        $default_required = ! empty( $field['required'] );
+        $required         = $locked ? true : ( isset( $conf['required'] ) ? (bool) $conf['required'] : $default_required );
+        $visible          = $locked ? true : ( isset( $conf['visible'] ) ? (bool) $conf['visible'] : true );
+        $type             = ! empty( $field['type'] ) ? (string) $field['type'] : 'text';
+
+        $label_modified    = trim( $label ) !== '' && $label !== $default_label;
+        $required_modified = ! $locked && $required !== $default_required;
+        $visible_modified  = ! $locked && ! $visible;
+
+        return [
+            'default_label'     => $default_label,
+            'label'             => $label,
+            'type'              => ucfirst( $type ),
+            'display_name'      => $this->get_display_name( $key, $default_label ),
+            'locked'            => $locked,
+            'required'          => $required,
+            'visible'           => $visible,
+            'label_modified'    => $label_modified,
+            'required_modified' => $required_modified,
+            'visible_modified'  => $visible_modified,
+            'modified'          => $label_modified || $required_modified || $visible_modified,
+        ];
+    }
+
+    /**
+     * Gets a readable field name for the admin table.
+     *
+     * @param string $key
+     * @param string $default_label
+     * @return string
+     */
+    private function get_display_name( $key, $default_label ) {
+        if ( trim( $default_label ) !== '' ) {
+            return $default_label;
+        }
+
+        $name = preg_replace( '/^(billing|shipping|order)_/', '', $key );
+        $name = str_replace( '_', ' ', $name );
+
+        return ucwords( $name );
+    }
+
+    /**
+     * Gets a human-readable last saved timestamp.
+     *
+     * @return string
+     */
+    private function get_last_saved_label() {
+        $timestamp = (int) get_option( 'smartcheckout_last_saved', 0 );
+
+        if ( ! $timestamp ) {
+            return 'Not yet';
+        }
+
+        return date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
+    }
+
+    /**
+     * Detects the active checkout page type.
+     *
+     * @return array
+     */
+    private function get_checkout_type() {
+        $checkout_page_id = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0;
+        $checkout_post    = $checkout_page_id > 0 ? get_post( $checkout_page_id ) : null;
+
+        if ( $checkout_post && function_exists( 'has_block' ) && has_block( 'woocommerce/checkout', $checkout_post ) ) {
+            return [
+                'label'       => 'Checkout Blocks detected',
+                'description' => 'SmartCheckout is designed for the classic WooCommerce checkout. Some changes may not appear with Checkout Blocks.',
+                'class'       => 'is-warning',
+            ];
+        }
+
+        return [
+            'label'       => 'Classic checkout ready',
+            'description' => 'Your checkout page appears compatible with SmartCheckout field editing.',
+            'class'       => 'is-ok',
+        ];
     }
 
     /**
@@ -265,6 +538,7 @@ class Admin {
         ?>
         <section class="smartcheckout-review-card" aria-labelledby="smartcheckout-review-title">
             <div>
+                <span class="smartcheckout-kicker">Your feedback helps</span>
                 <h2 id="smartcheckout-review-title">Enjoying SmartCheckout?</h2>
                 <p>If it helped you customize your WooCommerce checkout, a quick review would mean a lot and help us keep improving the plugin.</p>
             </div>
@@ -274,6 +548,82 @@ class Admin {
                 <a class="button button-link" href="<?php echo esc_url( $reviewed_url ); ?>">Already Reviewed</a>
             </div>
         </section>
+        <?php
+    }
+
+    /**
+     * Renders the Pro upgrade and comparison section after the free controls.
+     *
+     * @return void
+     */
+    private function render_pro_comparison() {
+        if ( $this->is_pro_active() ) {
+            return;
+        }
+        ?>
+        <section id="smartcheckout-pro-comparison" class="smartcheckout-pro-panel" aria-labelledby="smartcheckout-pro-title">
+            <div class="smartcheckout-pro-content">
+                <span class="smartcheckout-pro-kicker">SmartCheckout Pro</span>
+                <h2 id="smartcheckout-pro-title">Need more checkout control?</h2>
+                <p>Add custom checkout fields, use conditional display rules, and show submitted values in WooCommerce orders and emails without writing code.</p>
+
+                <ul class="smartcheckout-pro-features">
+                    <li>Add custom checkout fields</li>
+                    <li>Multiple advanced field types</li>
+                    <li>Basic conditional display rules</li>
+                    <li>Show field values in order admin</li>
+                    <li>Include submitted values in order emails</li>
+                    <li>Reorder advanced checkout fields</li>
+                </ul>
+            </div>
+
+            <div class="smartcheckout-pro-cta">
+                <h3>Upgrade when your checkout needs more.</h3>
+                <p>Start with the free field editor, then move to Pro when you need advanced field creation and output controls.</p>
+                <a class="button button-primary" href="https://checkout.freemius.com/plugin/33400/plan/54827/" target="_blank" rel="noopener noreferrer">View Pro Features</a>
+                <p class="smartcheckout-pro-note">Launch offer: use LAUNCH20 for 20% off.</p>
+            </div>
+        </section>
+
+        <details class="smartcheckout-comparison-card">
+            <summary>Compare Free vs Pro features</summary>
+            <table class="widefat smartcheckout-comparison-table">
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Free</th>
+                        <th>Pro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Edit checkout labels</td>
+                        <td><span class="smartcheckout-yes">Yes</span></td>
+                        <td><span class="smartcheckout-yes">Yes</span></td>
+                    </tr>
+                    <tr>
+                        <td>Show or hide optional fields</td>
+                        <td><span class="smartcheckout-yes">Yes</span></td>
+                        <td><span class="smartcheckout-yes">Yes</span></td>
+                    </tr>
+                    <tr>
+                        <td>Add new custom checkout fields</td>
+                        <td><span class="smartcheckout-no">No</span></td>
+                        <td><span class="smartcheckout-pro-yes">Yes</span></td>
+                    </tr>
+                    <tr>
+                        <td>Conditional display rules</td>
+                        <td><span class="smartcheckout-no">No</span></td>
+                        <td><span class="smartcheckout-pro-yes">Yes</span></td>
+                    </tr>
+                    <tr>
+                        <td>Show field values in orders and emails</td>
+                        <td><span class="smartcheckout-no">No</span></td>
+                        <td><span class="smartcheckout-pro-yes">Yes</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </details>
         <?php
     }
 
@@ -291,7 +641,7 @@ class Admin {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
-        return is_plugin_active( 'smartcheckout-pro/smartcheckout-pro.php' ) || file_exists( WP_PLUGIN_DIR . '/smartcheckout-pro/smartcheckout-pro.php' );
+        return is_plugin_active( 'smartcheckout-pro/smartcheckout-pro.php' );
     }
 
     /**
@@ -300,7 +650,9 @@ class Admin {
      * @param string $hook
      */
     public function enqueue_assets( $hook ) {
-        if ( $hook !== 'woocommerce_page_smartcheckout' ) return;
+        if ( $hook !== 'woocommerce_page_smartcheckout' ) {
+            return;
+        }
 
         wp_register_style(
             'smartcheckout-admin',
@@ -309,5 +661,14 @@ class Admin {
             SMARTCHECKOUT_VERSION
         );
         wp_enqueue_style( 'smartcheckout-admin' );
+
+        wp_register_script(
+            'smartcheckout-admin',
+            SMARTCHECKOUT_PLUGIN_URL . 'assets/js/admin.js',
+            [],
+            SMARTCHECKOUT_VERSION,
+            true
+        );
+        wp_enqueue_script( 'smartcheckout-admin' );
     }
 }
