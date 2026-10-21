@@ -20,6 +20,7 @@ class Admin {
         add_action( 'admin_menu', [ $this, 'menu' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
         add_action( 'admin_init', [ $this, 'handle_review_action' ] );
+        add_action( 'admin_init', [ $this, 'handle_checkout_layout_action' ] );
     }
 
     /**
@@ -62,6 +63,10 @@ class Admin {
         }, ARRAY_FILTER_USE_KEY );
 
         $notice_html = '';
+
+        if ( isset( $_GET['smartcheckout_checkout_notice'] ) ) {
+            $notice_html = $this->get_checkout_layout_notice( sanitize_key( wp_unslash( $_GET['smartcheckout_checkout_notice'] ) ) );
+        }
 
         if ( isset( $_POST['smartcheckout_reset_fields'] ) && check_admin_referer( 'smartcheckout_save' ) ) {
             delete_option( 'smartcheckout_field_config' );
@@ -295,6 +300,8 @@ class Admin {
                         </div>
                     <?php endforeach; ?>
 
+                    <?php $this->render_checkout_block_notice( $checkout_type ); ?>
+
                     <div class="smartcheckout-form-footer">
                         <span class="smartcheckout-footer-note">Last saved: <?php echo esc_html( $last_saved ); ?></span>
                         <button type="submit" class="button" name="smartcheckout_reset_fields" value="1" onclick="return confirm('Reset all SmartCheckout field settings to WooCommerce defaults?');">Reset to Defaults</button>
@@ -347,6 +354,120 @@ class Admin {
         );
     }
 
+    /**
+     * Returns admin notice HTML for checkout layout actions.
+     *
+     * @param string $code Notice code.
+     * @return string
+     */
+    private function get_checkout_layout_notice( $code ) {
+        $messages = [
+            'switched'       => [ 'success', 'Checkout page switched to the classic WooCommerce shortcode. The previous Checkout Block content was backed up.' ],
+            'restored'       => [ 'success', 'Previous Checkout Block page content restored.' ],
+            'missing_page'   => [ 'error', 'Checkout page could not be found in WooCommerce settings.' ],
+            'missing_backup' => [ 'error', 'No Checkout Block backup was found to restore.' ],
+            'switch_failed'  => [ 'error', 'SmartCheckout could not switch the checkout page. Please check page permissions and try again.' ],
+            'restore_failed' => [ 'error', 'SmartCheckout could not restore the previous checkout page content.' ],
+            'style_enabled'  => [ 'success', 'Modern classic checkout style enabled.' ],
+            'style_disabled' => [ 'success', 'Modern classic checkout style disabled.' ],
+        ];
+
+        if ( ! isset( $messages[ $code ] ) ) {
+            return '';
+        }
+
+        return sprintf(
+            '<div class="notice notice-%1$s is-dismissible"><p><strong>SmartCheckout:</strong> %2$s</p></div>',
+            esc_attr( $messages[ $code ][0] ),
+            esc_html( $messages[ $code ][1] )
+        );
+    }
+
+    /**
+     * Renders a Checkout Block compatibility notice for the free plugin.
+     *
+     * @param array $checkout_type Current checkout type details.
+     * @return void
+     */
+    private function render_checkout_block_notice( $checkout_type ) {
+        $switch_url = wp_nonce_url(
+            add_query_arg( 'smartcheckout_checkout_action', 'switch_to_classic' ),
+            'smartcheckout_checkout_action'
+        );
+
+        $restore_url = wp_nonce_url(
+            add_query_arg( 'smartcheckout_checkout_action', 'restore_checkout_block' ),
+            'smartcheckout_checkout_action'
+        );
+
+        $enable_style_url = wp_nonce_url(
+            add_query_arg( 'smartcheckout_checkout_action', 'enable_modern_style' ),
+            'smartcheckout_checkout_action'
+        );
+
+        $disable_style_url = wp_nonce_url(
+            add_query_arg( 'smartcheckout_checkout_action', 'disable_modern_style' ),
+            'smartcheckout_checkout_action'
+        );
+
+        $modern_style_enabled = (bool) get_option( 'smartcheckout_modern_classic_style' );
+        ?>
+        <div class="smartcheckout-section-block smartcheckout-block-notice" id="smartcheckout-block-support">
+            <div class="smartcheckout-section-title">
+                <div>
+                    <?php if ( ! empty( $checkout_type['is_block'] ) ) : ?>
+                        <h3>Checkout Block compatibility</h3>
+                        <p>Your checkout page uses the WooCommerce Checkout Block. Free SmartCheckout can detect this checkout type, but classic field edits may not apply to block-based checkout.</p>
+                    <?php elseif ( ! empty( $checkout_type['has_backup'] ) ) : ?>
+                        <h3>Classic checkout active</h3>
+                        <p>Your checkout page is using the classic WooCommerce shortcode. A previous Checkout Block layout backup is available if you need to restore it.</p>
+                    <?php else : ?>
+                        <h3>Modern Classic Checkout Style</h3>
+                        <p>Your checkout page is using the classic WooCommerce shortcode. You can apply a cleaner two-column checkout style without changing the theme background.</p>
+                    <?php endif; ?>
+                </div>
+                <span><?php echo esc_html( ! empty( $checkout_type['is_block'] ) ? 'Block checkout' : 'Classic checkout' ); ?></span>
+            </div>
+
+            <?php if ( ! empty( $checkout_type['is_block'] ) ) : ?>
+                <div class="smartcheckout-block-help">
+                    <strong>Free option:</strong> switch this checkout page to the classic shortcode so the field editor above can apply reliably.
+                </div>
+
+                <div class="smartcheckout-block-warning">
+                    SmartCheckout will save a backup of your current Checkout Block page content before switching. You can restore it from this screen later.
+                </div>
+            <?php endif; ?>
+
+            <?php if ( empty( $checkout_type['is_block'] ) ) : ?>
+                <div class="smartcheckout-modern-style-card">
+                    <div>
+                        <strong>Modern Classic Checkout Style</strong>
+                        <p>Apply a bordered two-column layout with cleaner fields and order summary styling while keeping your theme background unchanged.</p>
+                    </div>
+                    <?php if ( $modern_style_enabled ) : ?>
+                        <a class="button" href="<?php echo esc_url( $disable_style_url ); ?>">Disable Style</a>
+                    <?php else : ?>
+                        <a class="button button-primary" href="<?php echo esc_url( $enable_style_url ); ?>">Enable Style</a>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="smartcheckout-block-actions">
+                <?php if ( ! empty( $checkout_type['is_block'] ) ) : ?>
+                    <a class="button button-primary" href="<?php echo esc_url( $switch_url ); ?>" onclick="return confirm('Switch the checkout page to the classic WooCommerce shortcode? SmartCheckout will save a backup of the current page content first.');">Switch to Classic Checkout</a>
+                <?php endif; ?>
+                <a class="button" href="<?php echo esc_url( wc_get_checkout_url() ); ?>" target="_blank" rel="noopener noreferrer">Preview Checkout</a>
+                <?php if ( ! empty( $checkout_type['has_backup'] ) ) : ?>
+                    <a class="button" href="<?php echo esc_url( $restore_url ); ?>" onclick="return confirm('Restore the previous Checkout Block page content?');">Restore Checkout Block</a>
+                <?php endif; ?>
+                <?php if ( ! $this->is_pro_active() ) : ?>
+                    <a class="button" href="https://checkout.freemius.com/plugin/33400/plan/54827/" target="_blank" rel="noopener noreferrer">Upgrade for Block Fields</a>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+    }
     /**
      * Calculates admin dashboard field stats.
      *
@@ -461,12 +582,16 @@ class Admin {
     private function get_checkout_type() {
         $checkout_page_id = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0;
         $checkout_post    = $checkout_page_id > 0 ? get_post( $checkout_page_id ) : null;
+        $has_backup       = $checkout_page_id > 0 && get_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup', true ) !== '';
 
         if ( $checkout_post && function_exists( 'has_block' ) && has_block( 'woocommerce/checkout', $checkout_post ) ) {
             return [
                 'label'       => 'Checkout Blocks detected',
-                'description' => 'SmartCheckout is designed for the classic WooCommerce checkout. Some changes may not appear with Checkout Blocks.',
-                'class'       => 'is-warning',
+                'description' => 'Your checkout page uses the WooCommerce Checkout Block. Free SmartCheckout can detect this checkout type, but classic field edits may not apply to block-based checkout.',
+                'class'       => 'is-ok',
+                'is_block'    => true,
+                'page_id'     => $checkout_page_id,
+                'has_backup'  => $has_backup,
             ];
         }
 
@@ -474,7 +599,93 @@ class Admin {
             'label'       => 'Classic checkout ready',
             'description' => 'Your checkout page appears compatible with SmartCheckout field editing.',
             'class'       => 'is-ok',
+            'is_block'    => false,
+            'page_id'     => $checkout_page_id,
+            'has_backup'  => $has_backup,
         ];
+    }
+
+    /**
+     * Handles switching the checkout page between Checkout Block and classic shortcode.
+     *
+     * @return void
+     */
+    public function handle_checkout_layout_action() {
+        if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        if ( ! isset( $_GET['smartcheckout_checkout_action'], $_GET['_wpnonce'] ) ) {
+            return;
+        }
+
+        if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'smartcheckout_checkout_action' ) ) {
+            return;
+        }
+
+        $action           = sanitize_key( wp_unslash( $_GET['smartcheckout_checkout_action'] ) );
+        $checkout_page_id = function_exists( 'wc_get_page_id' ) ? wc_get_page_id( 'checkout' ) : 0;
+        $redirect_args    = [ 'page' => 'smartcheckout' ];
+
+        if ( $checkout_page_id <= 0 ) {
+            $redirect_args['smartcheckout_checkout_notice'] = 'missing_page';
+            wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
+            exit;
+        }
+
+        $checkout_post = get_post( $checkout_page_id );
+
+        if ( ! $checkout_post ) {
+            $redirect_args['smartcheckout_checkout_notice'] = 'missing_page';
+            wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
+            exit;
+        }
+
+        if ( $action === 'switch_to_classic' ) {
+            update_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup', $checkout_post->post_content );
+            update_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup_time', current_time( 'timestamp' ) );
+            $result = wp_update_post(
+                [
+                    'ID'           => $checkout_page_id,
+                    'post_content' => '[woocommerce_checkout]',
+                ],
+                true
+            );
+
+            $redirect_args['smartcheckout_checkout_notice'] = is_wp_error( $result ) ? 'switch_failed' : 'switched';
+        } elseif ( $action === 'restore_checkout_block' ) {
+            $backup = get_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup', true );
+
+            if ( $backup === '' ) {
+                $redirect_args['smartcheckout_checkout_notice'] = 'missing_backup';
+            } else {
+                $result = wp_update_post(
+                    [
+                        'ID'           => $checkout_page_id,
+                        'post_content' => $backup,
+                    ],
+                    true
+                );
+
+                if ( is_wp_error( $result ) ) {
+                    $redirect_args['smartcheckout_checkout_notice'] = 'restore_failed';
+                } else {
+                    delete_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup' );
+                    delete_post_meta( $checkout_page_id, '_smartcheckout_checkout_block_backup_time' );
+                    delete_option( 'smartcheckout_modern_classic_style' );
+                    $redirect_args['smartcheckout_checkout_notice'] = 'restored';
+                }
+            }
+        } elseif ( $action === 'enable_modern_style' ) {
+            update_option( 'smartcheckout_modern_classic_style', 1 );
+            $redirect_args['smartcheckout_checkout_notice'] = 'style_enabled';
+        } elseif ( $action === 'disable_modern_style' ) {
+            delete_option( 'smartcheckout_modern_classic_style' );
+            $redirect_args['smartcheckout_checkout_notice'] = 'style_disabled';
+        }
+
+        wp_safe_redirect( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) );
+        exit;
     }
 
     /**

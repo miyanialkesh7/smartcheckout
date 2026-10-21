@@ -1,0 +1,39 @@
+name: Plugin Checks
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  php-lint:
+    name: PHP syntax (${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.2', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Check PHP syntax
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -r -n1 php -l
+
+  release-metadata:
+    name: Release metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check version fields agree
+        shell: bash
+        run: |
+          set -euo pipefail
+          header=$(sed -nE 's/^ \* Version: ([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' smartcheckout.php | head -1)
+          constant=$(sed -nE "s/^define\( 'SMARTCHECKOUT_VERSION', '([0-9]+\.[0-9]+\.[0-9]+)' \);$/\1/p" smartcheckout.php | head -1)
+          stable=$(sed -nE 's/^Stable tag: ([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p' readme.txt | head -1)
+          test -n "$header" && test "$header" = "$constant" && test "$header" = "$stable"
+          echo "Release metadata agrees: $header"

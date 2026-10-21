@@ -258,6 +258,64 @@
     color: #135e96;
 }
 
+.smartcheckout-block-notice {
+    border-top: 1px solid #dcdcde;
+    margin-top: 24px;
+    padding-top: 24px;
+}
+
+.smartcheckout-block-notice .smartcheckout-section-title {
+    align-items: flex-start;
+}
+
+.smartcheckout-block-notice .smartcheckout-section-title p {
+    margin-bottom: 0;
+    max-width: 760px;
+}
+
+.smartcheckout-block-help,
+.smartcheckout-block-warning {
+    border-left: 4px solid #3b63ff;
+    margin: 12px 0;
+    padding: 10px 12px;
+}
+
+.smartcheckout-block-help {
+    background: #f6f8ff;
+}
+
+.smartcheckout-block-warning {
+    background: #fff8e5;
+    border-left-color: #dba617;
+}
+
+.smartcheckout-block-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.smartcheckout-block-actions .button {
+    min-height: 36px;
+    padding: 4px 14px;
+}
+
+.smartcheckout-modern-style-card {
+    align-items: center;
+    background: #f6f8ff;
+    border: 1px solid #d9e0ff;
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    margin-top: 14px;
+    padding: 14px;
+}
+
+.smartcheckout-modern-style-card p {
+    color: #50575e;
+    margin: 4px 0 0;
+}
 .smartcheckout-comparison-card[open] summary {
     border-bottom: 1px solid #dcdcde;
 }

@@ -4,7 +4,7 @@ Tags: checkout customization, checkout fields, custom labels, field manager, woo
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.2
-Stable tag: 1.0.10
+Stable tag: 1.0.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,8 @@ It is built for WooCommerce store owners who want a cleaner checkout experience 
 * Keep important WooCommerce core fields protected
 * Save checkout field settings with one click
 * Apply changes to the frontend checkout page
+* Detect WooCommerce Checkout Blocks and offer a safe switch to classic checkout
+* Optionally apply a modern two-column style to classic checkout
 
 = Safe Checkout Editing =
 
@@ -62,9 +64,9 @@ SmartCheckout is useful if you want to:
 
 = Compatibility =
 
-SmartCheckout is designed for the standard WooCommerce checkout page.
+SmartCheckout works best with the classic WooCommerce checkout shortcode. When Checkout Blocks are detected, SmartCheckout can help switch the checkout page to classic checkout and save a backup of the previous block layout.
 
-It may not work with every custom checkout builder, checkout block layout, or third-party checkout replacement plugin.
+The optional modern classic checkout style is disabled by default and can be turned on or off from the SmartCheckout screen. It may not match every theme perfectly, especially sites with heavily customized checkout templates or third-party checkout replacement plugins.
 
 == Installation ==
 
@@ -111,7 +113,7 @@ SmartCheckout Pro lets you add new checkout fields, create radio/select/checkbox
 
 = Does this plugin work with WooCommerce Checkout Blocks? =
 
-SmartCheckout is designed for the classic/default WooCommerce checkout page. Checkout Blocks and custom checkout builders may not be fully supported.
+The free version detects Checkout Blocks and can switch the checkout page to the classic WooCommerce shortcode after backing up the current block layout. Advanced Checkout Block field creation belongs in SmartCheckout Pro.
 
 = Will my settings remain after updating the plugin? =
 
@@ -127,6 +129,12 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 6. Expanded Free vs Pro comparison table.
 
 == Changelog ==
+
+= 1.0.11 =
+* Added Checkout Block detection with a safe switch to the classic WooCommerce checkout shortcode.
+* Added backup and restore controls for the previous Checkout Block page layout.
+* Added an optional Modern Classic Checkout Style for classic checkout pages.
+* Kept modern checkout styling disabled by default so stores can opt in manually.
 
 = 1.0.10 =
 * Added a top header CTA that scrolls to the Pro comparison section.
@@ -187,6 +195,9 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 * Added support for required and optional field controls.
 
 == Upgrade Notice ==
+
+= 1.0.11 =
+This update adds Checkout Block detection, safe switch/restore controls for classic checkout, and an optional modern style for classic checkout pages.
 
 = 1.0.10 =
 This update improves the Pro comparison placement and adds a quick header CTA without blocking the main field manager.
