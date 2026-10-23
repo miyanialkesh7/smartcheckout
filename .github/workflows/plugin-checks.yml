@@ -22,6 +22,8 @@ jobs:
           coverage: none
       - name: Check PHP syntax
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -r -n1 php -l
+      - name: Test checkout field behavior
+        run: php tests/checkout-fields.php
 
   release-metadata:
     name: Release metadata

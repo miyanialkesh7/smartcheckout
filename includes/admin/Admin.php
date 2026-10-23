@@ -461,9 +461,6 @@ class Admin {
                 <?php if ( ! empty( $checkout_type['has_backup'] ) ) : ?>
                     <a class="button" href="<?php echo esc_url( $restore_url ); ?>" onclick="return confirm('Restore the previous Checkout Block page content?');">Restore Checkout Block</a>
                 <?php endif; ?>
-                <?php if ( ! $this->is_pro_active() ) : ?>
-                    <a class="button" href="https://checkout.freemius.com/plugin/33400/plan/54827/" target="_blank" rel="noopener noreferrer">Upgrade for Block Fields</a>
-                <?php endif; ?>
             </div>
         </div>
         <?php
@@ -791,6 +788,7 @@ class Admin {
             <div class="smartcheckout-pro-cta">
                 <h3>Upgrade when your checkout needs more.</h3>
                 <p>Start with the free field editor, then move to Pro when you need advanced field creation and output controls.</p>
+                <p class="smartcheckout-pro-note">Pro custom fields currently require classic checkout.</p>
                 <a class="button button-primary" href="https://checkout.freemius.com/plugin/33400/plan/54827/" target="_blank" rel="noopener noreferrer">View Pro Features</a>
                 <p class="smartcheckout-pro-note">Launch offer: use LAUNCH20 for 20% off.</p>
             </div>

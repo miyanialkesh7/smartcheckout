@@ -30,7 +30,7 @@ class Checkout {
 
         $config = get_option('smartcheckout_field_config', []);
 
-        // Define locked fields (should never be hidden or changed in visibility)
+        // Protected fields retain WooCommerce's required and visibility behavior.
         $locked_fields = [
             'billing_first_name',
             'billing_last_name',
@@ -52,13 +52,12 @@ class Checkout {
                         $field['label'] = $conf['label'];
                     }
 
-                    // Required override
-                    $field['required'] = !empty($conf['required']);
-                    
-                    // Prevent hiding locked fields
-                    if ( in_array($key, $locked_fields) ) {
+                    if ( in_array( $key, $locked_fields, true ) ) {
                         continue;
                     }
+
+                    // Required override
+                    $field['required'] = !empty($conf['required']);
 
                     // Apply visibility
                     if ( isset($conf['visible']) && !$conf['visible'] ) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SmartCheckout — Field Editor for WooCommerce
  * Description: Effortlessly edit field labels, and control visibility and required status for optional checkout fields — all from a simple, intuitive interface.
- * Version: 1.0.11
+ * Version: 1.0.12
  * Author: Faraz Shoaib
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -24,7 +24,7 @@ if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins',
 }
 
 // ✅ Define constants
-define( 'SMARTCHECKOUT_VERSION', '1.0.11' );
+define( 'SMARTCHECKOUT_VERSION', '1.0.12' );
 define( 'SMARTCHECKOUT_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'SMARTCHECKOUT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

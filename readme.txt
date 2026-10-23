@@ -4,7 +4,7 @@ Tags: checkout customization, checkout fields, custom labels, field manager, woo
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.2
-Stable tag: 1.0.11
+Stable tag: 1.0.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,7 @@ Core fields such as name, email, address, and other important checkout fields ma
 = Need More Checkout Control? =
 
 SmartCheckout Pro adds advanced checkout field tools for stores that need more than basic label, visibility, and required-field editing.
+Pro custom fields currently require classic checkout.
 
 SmartCheckout Pro includes:
 
@@ -113,7 +114,7 @@ SmartCheckout Pro lets you add new checkout fields, create radio/select/checkbox
 
 = Does this plugin work with WooCommerce Checkout Blocks? =
 
-The free version detects Checkout Blocks and can switch the checkout page to the classic WooCommerce shortcode after backing up the current block layout. Advanced Checkout Block field creation belongs in SmartCheckout Pro.
+The free version detects Checkout Blocks and can switch the checkout page to the classic WooCommerce shortcode after backing up the current block layout. SmartCheckout Pro custom fields also require classic checkout; neither version currently edits fields in Checkout Blocks.
 
 = Will my settings remain after updating the plugin? =
 
@@ -129,6 +130,10 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 6. Expanded Free vs Pro comparison table.
 
 == Changelog ==
+
+= 1.0.12 =
+* Protected checkout fields now retain WooCommerce's original required status even when older saved settings say otherwise.
+* Clarified that SmartCheckout Pro custom fields require classic checkout; removed an inaccurate Checkout Block upgrade prompt.
 
 = 1.0.11 =
 * Added Checkout Block detection with a safe switch to the classic WooCommerce checkout shortcode.
@@ -195,6 +200,9 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 * Added support for required and optional field controls.
 
 == Upgrade Notice ==
+
+= 1.0.12 =
+This update preserves WooCommerce's required settings for protected fields and corrects Checkout Block compatibility messaging.
 
 = 1.0.11 =
 This update adds Checkout Block detection, safe switch/restore controls for classic checkout, and an optional modern style for classic checkout pages.
