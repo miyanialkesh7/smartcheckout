@@ -18,6 +18,10 @@ jobs:
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -r -n1 php -l
       - name: Test checkout field behavior
         run: php tests/checkout-fields.php
+      - name: Test Freemius bootstrap
+        run: |
+          php tests/freemius-bootstrap.php free
+          php tests/freemius-bootstrap.php pro
       - name: Match tag and release metadata
         shell: bash
         run: |

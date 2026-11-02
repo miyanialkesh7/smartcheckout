@@ -4,5 +4,4 @@
 /.distignore
 /.gitignore
 /node_modules
-/vendor
 /tests

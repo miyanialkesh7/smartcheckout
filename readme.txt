@@ -4,7 +4,7 @@ Tags: checkout customization, checkout fields, custom labels, field manager, woo
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.2
-Stable tag: 1.0.12
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,14 @@ SmartCheckout Pro includes:
 * Manage advanced checkout fields without code
 
 [View SmartCheckout Pro](https://checkout.freemius.com/plugin/33400/plan/54827/)
+
+= Freemius Connection =
+
+SmartCheckout includes the Freemius SDK for an optional upgrade page and consent-based installation analytics. The free checkout editor works even when the administrator skips the connection.
+
+If the administrator opts in, Freemius may receive basic administrator and website details, WordPress/PHP/plugin version and environment information, activation/deactivation information, and optional deactivation feedback. Theme and plugin information is shared only if the administrator permits it on the consent screen. SmartCheckout does not send checkout field settings, customer checkout entries, or order data to Freemius.
+
+The connection can be skipped or disabled from the WordPress Plugins screen. Freemius [terms](https://freemius.com/terms/) and [privacy policy](https://freemius.com/privacy/) apply to information shared with Freemius.
 
 = Best For =
 
@@ -131,6 +139,12 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 
 == Changelog ==
 
+= 1.1.0 =
+* Added the Freemius SDK to the free plugin for an optional in-dashboard upgrade page.
+* Added a skippable Freemius opt-in with clearer data-sharing and privacy information.
+* Kept SmartCheckout's free checkout editing available without a Freemius connection.
+* Prevented duplicate Freemius initialization when SmartCheckout Pro is active alongside the free plugin.
+
 = 1.0.12 =
 * Protected checkout fields now retain WooCommerce's original required status even when older saved settings say otherwise.
 * Clarified that SmartCheckout Pro custom fields require classic checkout; removed an inaccurate Checkout Block upgrade prompt.
@@ -200,6 +214,9 @@ Yes. Your saved SmartCheckout settings should remain after normal plugin updates
 * Added support for required and optional field controls.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+SmartCheckout now offers an optional Freemius connection for upgrade information and consent-based usage data. The free checkout editor still works if you skip it.
 
 = 1.0.12 =
 This update preserves WooCommerce's required settings for protected fields and corrects Checkout Block compatibility messaging.
