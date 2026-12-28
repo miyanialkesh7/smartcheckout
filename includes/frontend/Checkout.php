@@ -1,6 +1,8 @@
 <?php
 namespace SmartCheckout\Frontend;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Class Checkout
  *

@@ -2,6 +2,9 @@
 /**
  * Override checkout field labels using saved SmartCheckout config.
  */
+
+defined( 'ABSPATH' ) || exit;
+
 add_action('wp_enqueue_scripts', 'scfw_enqueue_frontend_js');
 function scfw_enqueue_frontend_js() {
     if (is_checkout()) {

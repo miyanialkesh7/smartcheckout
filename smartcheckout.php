@@ -115,7 +115,9 @@ function smartcheckout_add_privacy_policy_content() {
 add_action( 'admin_init', 'smartcheckout_add_privacy_policy_content' );
 
 // ✅ WooCommerce dependency check
-if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ) ) ) {
+// Network-activated plugins on multisite aren't listed in `active_plugins`.
+if ( ! in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ), true )
+    && ! ( function_exists( 'is_multisite' ) && is_multisite() && array_key_exists( 'woocommerce/woocommerce.php', (array) get_site_option( 'active_sitewide_plugins' ) ) ) ) {
     add_action( 'admin_notices', function () {
         echo '<div class="notice notice-error"><p><strong>SmartCheckout for Woo</strong> requires <a href="https://wordpress.org/plugins/woocommerce/">WooCommerce</a> to be installed and active.</p></div>';
     } );
